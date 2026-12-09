@@ -86,7 +86,7 @@ Metric names map to fixed keys and units. Energy kJ becomes kcal, lb becomes kg,
 
 ## POST /mcp
 
-The server's `instructions` (sent on `initialize`) restate the semantics above in eight lines. All tools return `structuredContent` plus the same JSON as text. Failures return `isError: true` with a message meant for the agent.
+The server's `instructions` (sent on `initialize`) restate the semantics above. All tools return `structuredContent` plus the same JSON as text. Failures return `isError: true` with a message meant for the agent.
 
 ### Read tools (read and write tokens)
 
@@ -106,6 +106,7 @@ The server's `instructions` (sent on `initialize`) restate the semantics above i
 
 | Tool | Input | Notes |
 |---|---|---|
+| `log_weight` | `weight_kg` (>0, ≤1000), `day?` (real YYYY-MM-DD, default today in `VITALIS_TZ`) | Logs body weight in kg. Returns `{day, weight_kg}`. One manual weigh-in per day; repeating the same day replaces it, so retries with an explicit day are safe. Manual weight takes precedence over synced weight for that day in metrics, baselines and briefs. Synced data stays intact; later syncs and reparses do not replace manual weigh-ins. `latest_day.weight_kg` includes manual entries; `last_sync` still describes phone syncs. |
 | `log_sets` | `sets[]` (`exercise`, `weight_kg`, `reps`, `kind`, `rpe`, `rir`, `target_*`, `performed_at`, `note`, `id`), `session_id?`, `title?` | A set joins the open session whose last set was within 3 hours, else starts one. A set `id` seen before is skipped, so retries are safe. An unclear exercise name logs nothing and returns candidates. |
 | `edit_set` | `id`, any set field, `delete?`, `restore?` | Soft delete; `restore` undoes it. |
 | `edit_workout` | `id`, `title?`, `notes?`, `ended_at?`, `delete?`, `restore?` | Setting `ended_at` closes the session. Apple Watch workouts are read-only. |

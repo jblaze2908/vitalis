@@ -1,11 +1,11 @@
 // The MCP endpoint: stateless Streamable HTTP at /mcp, bearer tokens only. A read token sees the read tools; a write
-// token also sees the four write tools. Every call is recorded (tool, outcome, time), never the values.
+// token also sees the write tools. Every call is recorded (tool, outcome, time), never the values.
 import { McpServer, OAuthError, OAuthErrorCode, bearerAuthChallengeResponse, createMcpHandler } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import { z } from "zod";
 import { HOST, HttpError } from "./config.js";
 import { MUSCLES, createExercise, findExercises } from "./exercises.js";
-import { brief, freshness, getMetrics, getSleep } from "./health.js";
+import { brief, freshness, getMetrics, getSleep, logWeight } from "./health.js";
 import { addDays, DAY_RE, today } from "./time.js";
 import { authenticate, logCall, type Token } from "./tokens.js";
 import { KINDS, editSet, editWorkout, exerciseHistory, getWorkout, listWorkouts, logSets, trainingSummary } from "./training.js";
@@ -17,6 +17,7 @@ export const INSTRUCTIONS = `Vitalis holds one person's health record: Apple Hea
 - A missing day is not zero. Check "freshness" (last_sync, latest_day) before saying they didn't sleep, walk or train.
 - Watch energy, VO2 max and estimated 1RM are estimates; say so when you use them.
 - Start with get_brief for "how am I today". Use find_exercises when an exercise name might be ambiguous.
+- Use log_weight for body weight in kg; it replaces the manual weigh-in for that local day and takes precedence over synced weight.
 - log_sets is safe to retry when you pass your own set ids.`;
 
 const day = z.string().regex(DAY_RE, "a date like 2026-10-09");
@@ -113,6 +114,12 @@ export function buildServer(token: Token) {
   wrap(ctx, "get_freshness", () => freshness()));
 
   if (token.scope !== "write") return s;
+
+  s.registerTool("log_weight", { title: "Log body weight", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, outputSchema: Out,
+    description: "Log body weight in kilograms for a local day (default today in the person's time zone). One manual weigh-in per day: repeat to correct it, or retry with the same day and value. Manual weight takes precedence over synced weight for that day without changing the synced data. Shows up in get_metrics, get_brief and get_freshness.",
+    inputSchema: z.object({ weight_kg: z.number().positive().max(1000).describe("body weight in kg, greater than 0 and at most 1000"),
+      day: day.optional().describe("local date of the weigh-in; default today in the person's time zone") }) },
+  wrap(ctx, "log_weight", (a: Parameters<typeof logWeight>[0]) => logWeight(a, `mcp:${token.name}`)));
 
   s.registerTool("log_sets", { title: "Log strength sets", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, outputSchema: Out,
     description: "Log one or more strength-training sets. Sets join the open session whose last set was within 3 hours, else start a new one; pass session_id to choose (a new id starts a session with that id). Give each set your own id so a retry can't double-log. An unclear exercise name logs nothing and returns candidates to choose from.",

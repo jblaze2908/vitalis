@@ -93,6 +93,11 @@ CREATE TABLE IF NOT EXISTS metric_days (
   unit TEXT NOT NULL, payload_id INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY (metric, day, source));
 CREATE INDEX IF NOT EXISTS metric_days_day ON metric_days(day);
 
+-- Explicit daily weigh-ins take precedence over synced weight, which stays intact for replay.
+CREATE TABLE IF NOT EXISTS weight_days (
+  day TEXT PRIMARY KEY, weight_kg REAL NOT NULL CHECK (weight_kg > 0 AND weight_kg <= 1000),
+  source TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
 -- One row per night, keyed by the day the sleeper woke up. Hours per stage; times as ISO with offset.
 CREATE TABLE IF NOT EXISTS sleep_nights (
   day TEXT NOT NULL, source TEXT NOT NULL, sleep_start TEXT, sleep_end TEXT, in_bed_start TEXT, in_bed_end TEXT,

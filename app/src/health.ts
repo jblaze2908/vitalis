@@ -1,18 +1,33 @@
 // Reads over Apple Health data: freshness, the morning brief, sleep and metric series. Every number an agent sees comes
 // with the owner's own usual value and the arithmetic already done, so it can be quoted, not recomputed.
 import { BY_KEY, METRICS, SLEEP_METRICS } from "./catalog.js";
-import { httpErr } from "./config.js";
-import { all, one } from "./db.js";
+import { httpErr, now } from "./config.js";
+import { all, one, run } from "./db.js";
 import { BASELINE_DAYS, baseline, compare, daily, decimals, heartRateBand, hm, nights, round, type Compared } from "./stats.js";
-import { addDays, clock, daysBetween, eveningMinutes, fromEveningMinutes, isoAt, ownerOffsetMin, today } from "./time.js";
+import { addDays, clock, DAY_RE, daysBetween, eveningMinutes, fromEveningMinutes, isoAt, ownerOffsetMin, today } from "./time.js";
 import { lastHook } from "./hooks.js";
 import { daysSinceTrained, lastTraining } from "./training.js";
 
 export const NO_ROW = "A day with no value means nothing reached Vitalis for it (phone locked, sync not run yet), not zero.";
 
+export function logWeight(a: { weight_kg: number; day?: string }, source: string) {
+  const day = a.day ?? today();
+  const date = new Date(`${day}T00:00:00Z`);
+  if (!DAY_RE.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day)
+    throw httpErr(400, "day must be a real date like 2026-10-09");
+  if (!Number.isFinite(a.weight_kg) || a.weight_kg <= 0 || a.weight_kg > 1000)
+    throw httpErr(400, "weight_kg must be greater than 0 and at most 1000");
+  run(`INSERT INTO weight_days(day,weight_kg,source,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(day) DO UPDATE SET weight_kg=excluded.weight_kg,source=excluded.source,updated_at=excluded.updated_at`,
+    day, a.weight_kg, source, now());
+  return { day, weight_kg: a.weight_kg };
+}
+
 export function latestDays() {
   const out: Record<string, string> = {};
   for (const r of all<{ metric: string; d: string }>("SELECT metric, MAX(day) d FROM metric_days GROUP BY metric")) out[r.metric] = r.d;
+  const w = one<{ d: string | null }>("SELECT MAX(day) d FROM weight_days")?.d;
+  if (w && (!out.weight_kg || w > out.weight_kg)) out.weight_kg = w;
   const s = one<{ d: string | null }>("SELECT MAX(day) d FROM sleep_nights")?.d;
   if (s) for (const k of SLEEP_METRICS) out[k.key] = s;
   return out;

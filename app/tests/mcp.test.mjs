@@ -20,7 +20,7 @@ test("tool lists follow the token's scope; ingest tokens and foreign origins can
   const names = async (t) => (await mcp(t, "tools/list")).msg.result.tools.map((x) => x.name).sort();
   const reads = ["find_exercises", "get_brief", "get_exercise_history", "get_freshness", "get_metrics", "get_sleep", "get_training_summary", "get_workout", "list_workouts"];
   assert.deepEqual(await names(readTok), reads);
-  assert.deepEqual(await names(writeTok), [...reads, "create_exercise", "edit_set", "edit_workout", "log_sets"].sort());
+  assert.deepEqual(await names(writeTok), [...reads, "create_exercise", "edit_set", "edit_workout", "log_sets", "log_weight"].sort());
   const tools = (await mcp(readTok, "tools/list")).msg.result.tools;
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint === true && t.outputSchema));
   const bad = await mcp(ingestTok, "tools/list");

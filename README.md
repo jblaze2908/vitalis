@@ -9,7 +9,7 @@ One instance serves one person. Your health data stays on your server.
 - **Collects** Apple Health data that [Health Auto Export](https://apps.apple.com/app/id1115567069) pushes from the phone: sleep with stages, resting heart rate, HRV, breathing, SpO₂, wrist temperature, steps, energy, weight, and Watch workouts. Every push is stored raw before parsing, re-sends are harmless, and a bad metric never fails a push.
 - **Logs strength training**: sets with weight, reps, kind (warm-up, normal, drop, failure), RPE and targets. Sessions form on their own, and retries are safe. It ships a catalogue of about 750 public-domain exercises, with gym shorthand such as "bench", "ohp" and "rdl".
 - **Compares you with yourself.** Each value comes with your usual (the median of the 30 days before) and a usual range, and is flagged when it falls outside. Bedtimes either side of midnight are handled. There is no composite score: every call shows its inputs and its rule.
-- **Serves agents** through 13 MCP tools: a morning brief, sleep, metric trends, workouts, exercise history with a next-session suggestion, training summaries, exercise search, freshness, and four write tools for the training log. A missing day is reported as missing, never as zero.
+- **Serves agents** through 14 MCP tools: a morning brief, sleep, metric trends, workouts, exercise history with a next-session suggestion, training summaries, exercise search, freshness, body-weight logging, and four write tools for the training log. A missing day is reported as missing, never as zero.
 
 ## Architecture
 

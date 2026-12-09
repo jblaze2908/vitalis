@@ -45,6 +45,10 @@ export function daily(key: string, from: string, to: string): Map<string, number
   }
   const rows = all<MetricRow>("SELECT day,source,qty,min,avg,max FROM metric_days WHERE metric=? AND day BETWEEN ? AND ?", key, from, to);
   for (const [day, r] of pickPerDay(rows, cumulativeKeys.has(key))) { const v = r.qty ?? r.avg; if (v !== null) out.set(day, v); }
+  if (key === "weight_kg") {
+    for (const r of all<{ day: string; weight_kg: number }>("SELECT day,weight_kg FROM weight_days WHERE day BETWEEN ? AND ?", from, to))
+      out.set(r.day, r.weight_kg);
+  }
   return out;
 }
 
