@@ -141,6 +141,10 @@ export function logWeight(input: z.infer<typeof logWeightSchema>, at = Date.now(
     return { deleted: input.id, weight: weightNow(at), recent: recentWeights() };
   }
   if (input.kg === undefined) throw new ApiError(422, "kg is required", "invalid");
-  const r = postWeight({ id: input.id ?? randomUUID(), kg: input.kg, measured_at: input.measured_at ?? isoAt(at, ownerOffsetMin(at)) });
+  // A retry with an id and no timestamp must retain the original measurement time, even after midnight.
+  const existing = input.id && !input.measured_at
+    ? one<Entry>("SELECT * FROM weight_entries WHERE id=?", input.id) : undefined;
+  const measuredAt = input.measured_at ?? (existing ? isoAt(existing.measured_at, existing.tz_offset_min) : isoAt(at, ownerOffsetMin(at)));
+  const r = postWeight({ id: input.id ?? randomUUID(), kg: input.kg, measured_at: measuredAt });
   return { entry: { id: r.id, kg: r.kg, day: r.day, changed: r.changed }, weight: weightNow(at), recent: recentWeights() };
 }

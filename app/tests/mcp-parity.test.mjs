@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { call, http, tokens } from "./_env.mjs";
 import { today } from "../dist/src/time.js";
+import { logWeight } from "../dist/src/weight.js";
 
 const write = tokens.createToken("parity agent", "write").token;
 const read = tokens.createToken("parity reader", "read").token;
@@ -27,6 +28,18 @@ test("an agent deletes a wrong food by id or by meal", async () => {
   const meal = ok(await call(write, "delete_food", { meal_id: "m1" }));
   assert.equal(meal.deleted, 2); assert.equal(meal.day.kcal_eaten, 0);
   assert.ok((await call(write, "delete_food", { id: "a", meal_id: "m1" })).isError);
+});
+
+test("weight retries without measured_at retain the original day across midnight", () => {
+  const at = Date.now() - 2 * 86400_000;
+  const first = logWeight({ id: "weight-retry", kg: 76.2 }, at);
+  const retried = logWeight({ id: "weight-retry", kg: 76.2 }, at + 86400_000);
+  assert.equal(retried.entry.changed, false);
+  assert.equal(retried.entry.day, first.entry.day);
+  const corrected = logWeight({ id: "weight-retry", kg: 76.1 }, at + 86400_000);
+  assert.equal(corrected.entry.changed, true);
+  assert.equal(corrected.entry.day, first.entry.day);
+  logWeight({ id: "weight-retry", delete: true });
 });
 
 test("an agent sets targets and edits splits, and the app reads the same", async () => {
